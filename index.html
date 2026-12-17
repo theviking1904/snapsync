@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SnapSync — P2P Photo Sync</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+  <title>SnapSync — Firebase Photo Sync</title>
   <style>
     :root {
       --bg-dark: #0b0e14;
@@ -21,717 +20,222 @@
       --accent-hover: #059669;
       --accent-soft: #ecfdf5;
       --danger: #ef4444;
-      --warn: #f59e0b;
       --radius: 14px;
       --shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body {
-      height: 100vh;
-      overflow: hidden;
-      background: var(--bg-dark);
-      color: var(--text-light);
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { height: 100vh; overflow: hidden; background: var(--bg-dark); color: var(--text-light); }
     .hidden { display: none !important; }
 
-    /* Global Toast */
-    #global-toast {
-      position: fixed;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%) translateY(20px);
-      background: #1e293b;
-      color: #fff;
-      padding: 10px 18px;
-      border-radius: 999px;
-      font-size: 0.875rem;
-      font-weight: 500;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
-      opacity: 0;
-      pointer-events: none;
-      transition: all 0.22s ease;
-      z-index: 100;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #1e293b; color: #fff; padding: 10px 18px; border-radius: 999px;
+      font-size: 0.875rem; font-weight: 500; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+      opacity: 0; pointer-events: none; transition: all 0.22s ease; z-index: 100; white-space: nowrap;
     }
-    #global-toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     /* Setup Screen */
     #setup-screen {
-      height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      background:
-        radial-gradient(circle at 20% 20%, rgba(16,185,129,0.12), transparent 45%),
-        radial-gradient(circle at 80% 80%, rgba(59,130,246,0.08), transparent 45%),
-        var(--bg-dark);
+      height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+      background: radial-gradient(circle at 20% 20%, rgba(16,185,129,0.12), transparent 45%), var(--bg-dark);
     }
-
     .setup-card {
-      background: var(--surface-dark);
-      border: 1px solid var(--border-dark);
-      border-radius: 22px;
-      padding: 36px 30px;
-      width: 100%;
-      max-width: 420px;
-      text-align: center;
+      background: var(--surface-dark); border: 1px solid var(--border-dark); border-radius: 22px;
+      padding: 34px 28px; width: 100%; max-width: 410px; text-align: center;
       box-shadow: 0 24px 60px rgba(0,0,0,0.5);
     }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 1.55rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      margin-bottom: 6px;
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 1.55rem; font-weight: 700; margin-bottom: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px rgba(16,185,129,0.7); }
+    .dot.warn { background: #f59e0b; box-shadow: 0 0 12px rgba(245,158,11,0.7); }
+    .subtitle { color: var(--text-muted-dark); font-size: 0.9rem; margin-bottom: 18px; }
+    .pill-status {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 600;
+      padding: 5px 12px; border-radius: 999px; margin-bottom: 22px;
+      background: #1a202c; border: 1px solid #2a3344; color: #cbd5e1;
     }
-
-    .status-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 12px rgba(16,185,129,0.7);
-      flex-shrink: 0;
-    }
-    .status-dot.warn {
-      background: var(--warn);
-      box-shadow: 0 0 12px rgba(245,158,11,0.7);
-    }
-    .status-dot.err {
-      background: var(--danger);
-      box-shadow: 0 0 12px rgba(239,68,68,0.7);
-    }
-
-    .subtitle {
-      color: var(--text-muted-dark);
-      font-size: 0.92rem;
-      margin-bottom: 18px;
-    }
-
-    .sync-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 5px 11px;
-      border-radius: 999px;
-      margin-bottom: 20px;
-      background: #1a202c;
-      border: 1px solid #2a3344;
-      color: #cbd5e1;
-    }
-
-    .field-label {
-      display: block;
-      text-align: left;
-      font-size: 0.78rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-muted-dark);
-      margin-bottom: 8px;
-    }
-
-    .code-row {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 22px;
-    }
-
+    .field-label { display: block; text-align: left; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted-dark); margin-bottom: 8px; }
+    .code-row { display: flex; gap: 8px; margin-bottom: 20px; }
     .code-input {
-      flex: 1;
-      background: #0b0e14;
-      border: 1px solid #2e3748;
-      border-radius: 12px;
-      color: #fff;
-      font-size: 1.4rem;
-      font-weight: 700;
-      letter-spacing: 0.3em;
-      text-align: center;
-      text-transform: uppercase;
-      padding: 12px;
-      outline: none;
-      transition: border-color 0.15s;
-      user-select: text;
-      -webkit-user-select: text;
+      flex: 1; background: #0b0e14; border: 1px solid #2e3748; border-radius: 12px;
+      color: #fff; font-size: 1.4rem; font-weight: 700; letter-spacing: 0.3em;
+      text-align: center; text-transform: uppercase; padding: 12px; outline: none;
+      user-select: text; -webkit-user-select: text;
     }
     .code-input:focus { border-color: var(--accent); }
-
     .btn {
-      border: none;
-      border-radius: 12px;
-      padding: 12px 16px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
+      border: none; border-radius: 12px; padding: 12px 16px; font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; transition: 0.15s ease; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
-    .btn-ghost-dark {
-      background: #1f2633;
-      color: #e2e8f0;
-      border: 1px solid #2e3748;
-    }
-    .btn-ghost-dark:hover { background: #293242; }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #052e16;
-    }
+    .btn-dark { background: #1f2633; color: #e2e8f0; border: 1px solid #2e3748; }
+    .btn-dark:hover { background: #293242; }
+    .btn-primary { background: var(--accent); color: #052e16; }
     .btn-primary:hover { background: var(--accent-hover); color: #fff; }
-
-    .role-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
+    .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .role-btn {
-      background: #1a202c;
-      border: 1px solid #2a3344;
-      border-radius: 16px;
-      padding: 20px 14px;
-      color: #fff;
-      cursor: pointer;
-      transition: all 0.16s ease;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
+      background: #1a202c; border: 1px solid #2a3344; border-radius: 16px; padding: 18px 12px;
+      color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px;
     }
-    .role-btn:hover {
-      border-color: var(--accent);
-      background: #1d2533;
-      transform: translateY(-2px);
-    }
-    .role-btn svg { color: var(--accent); margin-bottom: 2px; }
+    .role-btn:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .role-btn svg { color: var(--accent); }
     .role-title { font-weight: 600; font-size: 0.95rem; }
     .role-desc { font-size: 0.78rem; color: var(--text-muted-dark); }
 
-    .setup-hint {
-      margin-top: 22px;
-      padding-top: 16px;
-      border-top: 1px solid var(--border-dark);
-      font-size: 0.78rem;
-      color: #64748b;
-      line-height: 1.5;
-    }
-
-    /* Phone Camera Screen */
-    #camera-screen {
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      background: #000;
-      position: relative;
-    }
-
+    /* Camera Mode */
+    #camera-screen { height: 100vh; display: flex; flex-direction: column; background: #000; position: relative; }
     .cam-top {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 16px;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
+      position: absolute; top: 0; left: 0; right: 0; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px; background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
     }
-
     .pill {
-      background: rgba(15, 23, 42, 0.72);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.14);
-      color: #fff;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
+      background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.14);
+      color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
     }
-
-    .cam-view {
-      flex: 1;
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-
-    #video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
+    .cam-view { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    #video { width: 100%; height: 100%; object-fit: cover; }
     #cam-fallback {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 28px;
-      background: #0f172a;
-      color: #cbd5e1;
-      gap: 10px;
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; text-align: center; padding: 28px; background: #0f172a; color: #cbd5e1; gap: 10px;
     }
-
-    .flash {
-      position: absolute;
-      inset: 0;
-      background: #fff;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.18s;
-    }
+    .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.16s; }
     .flash.active { opacity: 0.9; }
-
     .cam-controls {
-      padding: 14px 20px 28px;
-      background: linear-gradient(to top, rgba(0,0,0,0.95), rgba(0,0,0,0.65));
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
+      padding: 14px 20px 28px; background: linear-gradient(to top, rgba(0,0,0,0.95), rgba(0,0,0,0.65));
+      display: flex; flex-direction: column; gap: 14px;
     }
-
     .caption-input {
-      width: 100%;
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 12px;
-      padding: 10px 14px;
-      color: #fff;
-      font-size: 0.9rem;
-      outline: none;
-      user-select: text;
-      -webkit-user-select: text;
+      width: 100%; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 12px; padding: 10px 14px; color: #fff; font-size: 0.9rem; outline: none;
+      user-select: text; -webkit-user-select: text;
     }
-    .caption-input:focus { border-color: var(--accent); }
     .caption-input::placeholder { color: rgba(255,255,255,0.5); }
-
-    .shutter-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 8px;
+    .shutter-bar { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
+    .thumb {
+      width: 52px; height: 52px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.3);
+      overflow: hidden; background: #1e293b; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: #94a3b8;
     }
-
-    .thumb-preview {
-      width: 52px;
-      height: 52px;
-      border-radius: 12px;
-      border: 2px solid rgba(255,255,255,0.3);
-      overflow: hidden;
-      background: #1e293b;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.7rem;
-      color: #94a3b8;
-    }
-    .thumb-preview img { width: 100%; height: 100%; object-fit: cover; }
-
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
     .shutter-btn {
-      width: 74px;
-      height: 74px;
-      border-radius: 50%;
-      border: 4px solid #fff;
-      background: transparent;
-      padding: 4px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.1s;
+      width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff; background: transparent;
+      padding: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center;
     }
-    .shutter-btn::after {
-      content: "";
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      background: #fff;
-      transition: background 0.15s;
-    }
+    .shutter-btn::after { content: ""; width: 100%; height: 100%; border-radius: 50%; background: #fff; }
     .shutter-btn:active { transform: scale(0.92); }
     .shutter-btn:active::after { background: var(--accent); }
-
     .icon-btn {
-      width: 50px;
-      height: 50px;
-      border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.16);
-      background: rgba(255,255,255,0.12);
-      color: #fff;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      width: 50px; height: 50px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.12); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
     }
 
-    /* Computer Receiver Screen */
-    #desktop-screen {
-      height: 100vh;
-      display: flex;
-      background: var(--bg-light);
-      color: var(--text-dark);
-    }
-
+    /* Computer Receiver Mode */
+    #desktop-screen { height: 100vh; display: flex; background: var(--bg-light); color: var(--text-dark); }
     .sidebar {
-      width: 270px;
-      background: var(--surface-light);
-      border-right: 1px solid var(--border-light);
-      padding: 24px 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-      flex-shrink: 0;
+      width: 260px; background: var(--surface-light); border-right: 1px solid var(--border-light);
+      padding: 24px 20px; display: flex; flex-direction: column; gap: 18px; flex-shrink: 0;
     }
-
-    .side-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 1.15rem;
-      letter-spacing: -0.01em;
-    }
-
+    .side-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; }
     .code-card {
-      background: #f8fafc;
-      border: 1px solid var(--border-light);
-      border-radius: var(--radius);
-      padding: 14px;
-      cursor: pointer;
-      transition: border-color 0.15s;
+      background: #f8fafc; border: 1px solid var(--border-light); border-radius: var(--radius);
+      padding: 14px; cursor: pointer;
     }
     .code-card:hover { border-color: var(--accent); }
-    .code-card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.72rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted-light);
-    }
-    .code-card-val {
-      font-size: 1.5rem;
-      font-weight: 800;
-      letter-spacing: 0.22em;
-      margin-top: 6px;
-      color: var(--text-dark);
-    }
-
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.88rem;
-      font-weight: 500;
-      cursor: pointer;
-    }
-
+    .code-card-top { display: flex; justify-content: space-between; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted-light); }
+    .code-card-val { font-size: 1.5rem; font-weight: 800; letter-spacing: 0.22em; margin-top: 6px; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.88rem; font-weight: 500; cursor: pointer; }
     .switch {
-      position: relative;
-      width: 40px;
-      height: 22px;
-      appearance: none;
-      background: #cbd5e1;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: background 0.2s;
+      position: relative; width: 40px; height: 22px; appearance: none; background: #cbd5e1;
+      border-radius: 999px; cursor: pointer; transition: 0.2s;
     }
     .switch::before {
-      content: "";
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #fff;
-      transition: transform 0.2s;
+      content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+      border-radius: 50%; background: #fff; transition: 0.2s;
     }
     .switch:checked { background: var(--accent); }
     .switch:checked::before { transform: translateX(18px); }
-
-    .sidebar-spacer { flex: 1; }
-
-    .btn-light {
-      background: #f1f5f9;
-      color: var(--text-dark);
-      border: 1px solid var(--border-light);
-    }
+    .spacer { flex: 1; }
+    .btn-light { background: #f1f5f9; color: var(--text-dark); border: 1px solid var(--border-light); }
     .btn-light:hover { background: #e2e8f0; }
+    .btn-danger { background: #fef2f2; color: var(--danger); border: 1px solid #fee2e2; }
 
-    .btn-danger-soft {
-      background: #fef2f2;
-      color: var(--danger);
-      border: 1px solid #fee2e2;
-    }
-    .btn-danger-soft:hover { background: #fee2e2; }
-
-    .main-area {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
+    .main-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
     .topbar {
-      height: 64px;
-      background: var(--surface-light);
-      border-bottom: 1px solid var(--border-light);
-      padding: 0 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      height: 64px; background: var(--surface-light); border-bottom: 1px solid var(--border-light);
+      padding: 0 24px; display: flex; align-items: center; justify-content: space-between;
     }
-
-    .topbar-left {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
     .conn-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: #059669;
-      background: var(--accent-soft);
-      padding: 5px 12px;
-      border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 7px; font-size: 0.82rem; font-weight: 600;
+      color: #059669; background: var(--accent-soft); padding: 5px 12px; border-radius: 999px;
     }
-    .conn-badge.waiting {
-      color: #b45309;
-      background: #fef3c7;
-    }
-
-    .photo-count {
-      font-size: 0.86rem;
-      color: var(--text-muted-light);
-      font-weight: 600;
-    }
-
-    .banner {
-      margin: 16px 24px 0;
-      background: var(--accent-soft);
-      border: 1px solid #a7f3d0;
-      color: #065f46;
-      padding: 10px 16px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.88rem;
-      font-weight: 500;
-    }
-
     .gallery {
-      flex: 1;
-      padding: 24px;
-      overflow-y: auto;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 18px;
-      align-content: start;
+      flex: 1; padding: 24px; overflow-y: auto;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; align-content: start;
     }
-
-    .empty-state {
-      grid-column: 1 / -1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 80px 20px;
-      color: var(--text-muted-light);
-      gap: 10px;
+    .empty { grid-column: 1 / -1; text-align: center; padding: 80px 20px; color: var(--text-muted-light); }
+    .card {
+      background: var(--surface-light); border: 1px solid var(--border-light); border-radius: var(--radius);
+      overflow: hidden; box-shadow: var(--shadow); display: flex; flex-direction: column;
     }
-
-    .photo-card {
-      background: var(--surface-light);
-      border: 1px solid var(--border-light);
-      border-radius: var(--radius);
-      overflow: hidden;
-      box-shadow: var(--shadow);
-      display: flex;
-      flex-direction: column;
-      transition: transform 0.15s ease;
-    }
-    .photo-card:hover { transform: translateY(-2px); }
-
-    .photo-card img {
-      width: 100%;
-      height: 190px;
-      object-fit: cover;
-      cursor: zoom-in;
-      background: #e2e8f0;
-    }
-
-    .photo-meta { padding: 12px 14px; }
-    .photo-caption {
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--text-dark);
-      margin-bottom: 3px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .photo-time {
-      font-size: 0.76rem;
-      color: var(--text-muted-light);
-      margin-bottom: 10px;
-    }
-
-    .photo-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr auto;
-      gap: 6px;
-    }
+    .card img { width: 100%; height: 190px; object-fit: cover; cursor: zoom-in; background: #e2e8f0; }
+    .card-body { padding: 12px 14px; }
+    .card-title { font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-time { font-size: 0.76rem; color: var(--text-muted-light); margin: 3px 0 10px; }
+    .card-actions { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
     .act-btn {
-      border: 1px solid var(--border-light);
-      background: #f8fafc;
-      color: var(--text-dark);
-      border-radius: 8px;
-      padding: 6px 8px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
+      border: 1px solid var(--border-light); background: #f8fafc; color: var(--text-dark);
+      border-radius: 8px; padding: 6px 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
     }
-    .act-btn:hover { background: #eef2f7; }
     .act-btn.del { color: var(--danger); padding: 6px 10px; }
-    .act-btn.del:hover { background: #fef2f2; border-color: #fee2e2; }
 
-    /* Lightbox */
     #lightbox {
-      position: fixed;
-      inset: 0;
-      background: rgba(11, 14, 20, 0.92);
-      backdrop-filter: blur(6px);
-      z-index: 60;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      gap: 14px;
+      position: fixed; inset: 0; background: rgba(11,14,20,0.92); z-index: 60;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; gap: 12px;
     }
-    #lightbox img {
-      max-width: 92vw;
-      max-height: 82vh;
-      border-radius: 12px;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.6);
-    }
-    #lightbox-caption {
-      color: #e2e8f0;
-      font-size: 0.95rem;
-      font-weight: 500;
-    }
+    #lightbox img { max-width: 92vw; max-height: 82vh; border-radius: 12px; }
 
     @media (max-width: 760px) {
       #desktop-screen { flex-direction: column; }
-      .sidebar {
-        width: 100%;
-        padding: 14px 16px;
-        gap: 12px;
-        border-right: none;
-        border-bottom: 1px solid var(--border-light);
-      }
-      .sidebar-spacer { display: none; }
-      .topbar { padding: 0 16px; }
+      .sidebar { width: 100%; padding: 14px 16px; border-right: none; border-bottom: 1px solid var(--border-light); }
+      .spacer { display: none; }
       .gallery { padding: 16px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
-      .photo-card img { height: 140px; }
     }
   </style>
 </head>
 <body>
 
-  <!-- GLOBAL TOAST -->
-  <div id="global-toast"></div>
+  <div id="toast"></div>
 
-  <!-- SETUP / PAIRING SCREEN -->
+  <!-- SETUP SCREEN -->
   <section id="setup-screen">
     <div class="setup-card">
-      <div class="brand"><span class="status-dot"></span> SnapSync</div>
-      <p class="subtitle">Direct peer-to-peer photo transfer — no database</p>
-      <div class="sync-pill">
-        <span class="status-dot" style="width:7px;height:7px;"></span>
-        <span>PeerJS Direct Sync Ready</span>
+      <div class="brand"><span class="dot"></span> SnapSync</div>
+      <p class="subtitle">Cross-network photo transfer</p>
+      <div class="pill-status">
+        <span id="cfg-dot" class="dot warn" style="width:7px;height:7px;"></span>
+        <span id="cfg-text">Add Firebase config</span>
       </div>
 
-      <label class="field-label" for="pair-code-input">Pairing Code</label>
+      <label class="field-label" for="code-input">Pairing Code</label>
       <div class="code-row">
-        <input
-          id="pair-code-input"
-          class="code-input"
-          type="text"
-          inputmode="text"
-          enterkeyhint="go"
-          autocapitalize="characters"
-          autocomplete="off"
-          autocorrect="off"
-          spellcheck="false"
-          maxlength="4"
-          placeholder="ABCD"
-        />
-        <button class="btn btn-ghost-dark" onclick="generateCode()">New</button>
+        <input id="code-input" class="code-input" type="text" inputmode="text" enterkeyhint="go" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="4" placeholder="ABCD" />
+        <button class="btn btn-dark" onclick="generateCode()">New</button>
       </div>
 
-      <label class="field-label">Choose This Device's Role</label>
+      <label class="field-label">Choose Role</label>
       <div class="role-grid">
         <button class="role-btn" onclick="startRole('phone')">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
           <div class="role-title">Camera</div>
           <div class="role-desc">Snap &amp; send</div>
         </button>
         <button class="role-btn" onclick="startRole('computer')">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
           <div class="role-title">Computer</div>
           <div class="role-desc">Receive photos</div>
         </button>
       </div>
-
-      <p class="setup-hint">
-        1. Open <strong>Computer</strong> first with your 4-character code.<br />
-        2. Open <strong>Camera</strong> on your phone with the same code to connect directly.
-      </p>
     </div>
   </section>
 
@@ -739,11 +243,7 @@
   <section id="camera-screen" class="hidden">
     <div class="cam-top">
       <button class="pill" onclick="goHome()">← Back</button>
-      <div class="pill" onclick="reconnectPhone()">
-        <span id="phone-conn-dot" class="status-dot warn" style="width:8px;height:8px;"></span>
-        <span id="phone-code-label">----</span>
-        <span id="phone-conn-text" style="font-weight:500;opacity:0.85;">Connecting…</span>
-      </div>
+      <div class="pill" onclick="copyCode()"><span class="dot" style="width:7px;height:7px;"></span> <span id="phone-code">----</span></div>
       <button class="pill" onclick="document.getElementById('file-picker').click()">Gallery</button>
       <input id="file-picker" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFilePick(event)" />
     </div>
@@ -751,501 +251,296 @@
     <div class="cam-view">
       <video id="video" autoplay playsinline muted></video>
       <div id="cam-fallback" class="hidden">
-        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
         <p style="font-size:1.05rem;font-weight:600;color:#fff;">Camera preview unavailable</p>
-        <p style="font-size:0.86rem;max-width:280px;">Tap below to take a photo or pick one from your device.</p>
-        <button class="btn btn-primary" style="margin-top:6px;" onclick="document.getElementById('file-picker').click()">Choose or Take Photo</button>
+        <button class="btn btn-primary" onclick="document.getElementById('file-picker').click()">Choose or Take Photo</button>
       </div>
       <div id="flash" class="flash"></div>
     </div>
 
     <div class="cam-controls">
-      <input
-        id="caption-input"
-        class="caption-input"
-        type="text"
-        inputmode="text"
-        enterkeyhint="done"
-        placeholder="Add a caption (optional)…"
-        maxlength="120"
-      />
+      <input id="caption-input" class="caption-input" type="text" inputmode="text" enterkeyhint="done" placeholder="Optional caption…" maxlength="120" />
       <div class="shutter-bar">
-        <div id="last-thumb" class="thumb-preview">None</div>
-        <button class="shutter-btn" title="Snap &amp; Send" onclick="captureAndSend()"></button>
-        <button class="icon-btn" title="Flip Camera" onclick="flipCamera()">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-        </button>
+        <div id="last-thumb" class="thumb">None</div>
+        <button class="shutter-btn" onclick="captureAndSend()" aria-label="Take photo"></button>
+        <button class="icon-btn" onclick="flipCamera()" aria-label="Flip camera">↻</button>
       </div>
     </div>
   </section>
 
-  <!-- COMPUTER RECEIVER SCREEN -->
+  <!-- COMPUTER SCREEN -->
   <section id="desktop-screen" class="hidden">
     <aside class="sidebar">
-      <div class="side-brand"><span class="status-dot"></span> SnapSync</div>
-
-      <div class="code-card" onclick="copyCode()" title="Click to copy code">
-        <div class="code-card-top">
-          <span>Pairing Code</span>
-          <span>Copy</span>
-        </div>
-        <div id="desktop-code-label" class="code-card-val">----</div>
+      <div class="side-brand"><span class="dot"></span> SnapSync</div>
+      <div class="code-card" onclick="copyCode()" title="Click to copy">
+        <div class="code-card-top"><span>Pairing Code</span><span>Copy</span></div>
+        <div id="desktop-code" class="code-card-val">----</div>
       </div>
-
       <label class="toggle-row">
         <span>Auto-save downloads</span>
         <input id="autosave-toggle" class="switch" type="checkbox" />
       </label>
-
-      <div class="sidebar-spacer"></div>
-
+      <div class="spacer"></div>
       <button class="btn btn-light" onclick="goHome()">Change Role / Code</button>
-      <button class="btn btn-danger-soft" onclick="clearRoom()">Clear All Photos</button>
+      <button class="btn btn-danger" onclick="clearRoom()">Clear All Photos</button>
     </aside>
 
     <main class="main-area">
       <header class="topbar">
-        <div class="topbar-left">
-          <div id="conn-badge" class="conn-badge waiting">
-            <span id="conn-dot" class="status-dot warn" style="width:8px;height:8px;"></span>
-            <span id="conn-label">Waiting for phone…</span>
-          </div>
-          <div id="photo-count" class="photo-count">0 photos</div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="conn-badge"><span class="dot" style="width:8px;height:8px;"></span> Listening</div>
+          <span id="photo-count" style="font-size:0.86rem;color:#64748b;font-weight:600;">0 photos</span>
         </div>
-        <button id="download-all-btn" class="btn btn-light hidden" style="padding:8px 14px;font-size:0.84rem;" onclick="downloadAll()">Download All</button>
+        <button id="dl-all-btn" class="btn btn-light hidden" style="padding:8px 14px;font-size:0.84rem;" onclick="downloadAll()">Download All</button>
       </header>
-
-      <div id="new-banner" class="banner hidden">
-        <span>New photo received from camera.</span>
-        <button class="act-btn" onclick="document.getElementById('new-banner').classList.add('hidden')">Dismiss</button>
-      </div>
-
       <div id="gallery" class="gallery"></div>
     </main>
   </section>
 
   <!-- LIGHTBOX -->
-  <div id="lightbox" class="hidden" onclick="closeLightbox()">
+  <div id="lightbox" class="hidden" onclick="this.classList.add('hidden')">
     <img id="lightbox-img" src="" alt="Preview" onclick="event.stopPropagation()" />
-    <div id="lightbox-caption"></div>
+    <div id="lightbox-caption" style="color:#e2e8f0;font-size:0.95rem;"></div>
   </div>
 
   <canvas id="canvas" class="hidden"></canvas>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, deleteDoc, doc,
+      onSnapshot, query, orderBy, getDocs, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ========================================================
+    // PASTE YOUR FIREBASE CONFIG OBJECT BELOW
+    // ========================================================
+    const firebaseConfig = {
+  apiKey: "AIzaSyBvmFTMBd0WEHmtatnYqJz3KzN5P45YBSs",
+  authDomain: "snapsync-dd85d.firebaseapp.com",
+  projectId: "snapsync-dd85d",
+  storageBucket: "snapsync-dd85d.firebasestorage.app",
+  messagingSenderId: "473682116027",
+  appId: "1:473682116027:web:c614880c514dce0a06989e"
+};
+    // ========================================================
+
     const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    const PEER_PREFIX = "snapsync-p2p-room-";
+    let db = null, roomCode = "", stream = null, facingMode = "environment", unsub = null, photos = [];
 
-    let roomCode = "";
-    let currentRole = null;
-    let stream = null;
-    let facingMode = "environment";
-
-    let peer = null;
-    let activeConn = null;
-    let currentPhotos = [];
+    const configured = firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("YOUR_API_KEY");
+    if (configured) {
+      db = getFirestore(initializeApp(firebaseConfig));
+      document.getElementById("cfg-dot").classList.remove("warn");
+      document.getElementById("cfg-text").textContent = "Cloud Sync Active (Firebase)";
+    }
 
     function toast(msg) {
-      const el = document.getElementById("global-toast");
+      const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.add("show");
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+      clearTimeout(window._t);
+      window._t = setTimeout(() => el.classList.remove("show"), 2400);
     }
 
-    function generateCode() {
-      let code = "";
-      for (let i = 0; i < 4; i++) code += CHARS[Math.floor(Math.random() * CHARS.length)];
-      document.getElementById("pair-code-input").value = code;
-    }
+    window.generateCode = () => {
+      document.getElementById("code-input").value = Array.from({ length: 4 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join("");
+    };
 
-    async function copyCode() {
+    window.copyCode = async () => {
       if (!roomCode) return;
-      try {
-        await navigator.clipboard.writeText(roomCode);
-        toast(`Code ${roomCode} copied`);
-      } catch {
-        toast(`Code: ${roomCode}`);
-      }
-    }
+      try { await navigator.clipboard.writeText(roomCode); toast(`Copied ${roomCode}`); }
+      catch { toast(`Code: ${roomCode}`); }
+    };
 
-    function getHostId(code) {
-      return `${PEER_PREFIX}${code}`;
-    }
+    window.startRole = (role) => {
+      const code = document.getElementById("code-input").value.trim().toUpperCase();
+      if (code.length !== 4) { toast("Enter a 4-character code"); return; }
+      if (!db) { toast("Paste your firebaseConfig into index.html first"); return; }
 
-    function setPhoneStatus(state, text) {
-      const dot = document.getElementById("phone-conn-dot");
-      const label = document.getElementById("phone-conn-text");
-      dot.className = "status-dot" + (state === "warn" ? " warn" : state === "err" ? " err" : "");
-      label.textContent = text;
-    }
-
-    function setDesktopStatus(connected, text) {
-      const badge = document.getElementById("conn-badge");
-      const dot = document.getElementById("conn-dot");
-      const label = document.getElementById("conn-label");
-      badge.className = "conn-badge" + (connected ? "" : " waiting");
-      dot.className = "status-dot" + (connected ? "" : " warn");
-      label.textContent = text;
-    }
-
-    function destroyPeer() {
-      if (activeConn) {
-        try { activeConn.close(); } catch {}
-        activeConn = null;
-      }
-      if (peer) {
-        try { peer.destroy(); } catch {}
-        peer = null;
-      }
-    }
-
-    function startRole(role) {
-      const input = document.getElementById("pair-code-input").value.trim().toUpperCase();
-      if (input.length !== 4) {
-        toast("Enter or generate a 4-character code");
-        document.getElementById("pair-code-input").focus();
-        return;
-      }
-      if (typeof Peer === "undefined") {
-        toast("PeerJS failed to load — check your internet connection");
-        return;
-      }
-
-      roomCode = input;
-      currentRole = role;
+      roomCode = code;
       document.getElementById("setup-screen").classList.add("hidden");
 
       if (role === "phone") {
-        document.getElementById("phone-code-label").textContent = roomCode;
+        document.getElementById("phone-code").textContent = roomCode;
         document.getElementById("camera-screen").classList.remove("hidden");
         startCamera();
-        connectPhoneToComputer();
       } else {
-        document.getElementById("desktop-code-label").textContent = roomCode;
+        document.getElementById("desktop-code").textContent = roomCode;
         document.getElementById("desktop-screen").classList.remove("hidden");
-        renderGallery();
-        startComputerHost();
+        listenForPhotos();
       }
-    }
+    };
 
-    function startComputerHost() {
-      destroyPeer();
-      setDesktopStatus(false, "Starting…");
-
-      peer = new Peer(getHostId(roomCode), { debug: 1 });
-
-      peer.on("open", () => {
-        setDesktopStatus(false, "Ready — waiting for phone");
-        toast(`Room ${roomCode} open`);
-      });
-
-      peer.on("connection", (conn) => {
-        activeConn = conn;
-        setDesktopStatus(true, "Phone connected");
-        toast("Phone connected");
-
-        conn.on("data", (data) => {
-          if (data && data.type === "photo" && data.dataUrl) {
-            const photo = {
-              id: data.id || Date.now().toString(36),
-              dataUrl: data.dataUrl,
-              caption: data.caption || "",
-              createdAtMs: data.createdAtMs || Date.now()
-            };
-            currentPhotos.unshift(photo);
-            renderGallery();
-            document.getElementById("new-banner").classList.remove("hidden");
-            toast("New photo received");
-
-            if (document.getElementById("autosave-toggle").checked) {
-              downloadDataUrl(photo.dataUrl, `snapsync-${photo.id}.jpg`);
-            }
-          }
-        });
-
-        conn.on("close", () => {
-          if (activeConn === conn) {
-            activeConn = null;
-            setDesktopStatus(false, "Phone disconnected");
-          }
-        });
-      });
-
-      peer.on("error", (err) => {
-        console.error("PeerJS host error:", err);
-        if (err.type === "unavailable-id") {
-          setDesktopStatus(false, "Code in use — try New");
-          toast("That 4-letter code is already open elsewhere");
-        } else {
-          setDesktopStatus(false, "Connection error");
-          toast("PeerJS error: " + (err.type || "unknown"));
-        }
-      });
-    }
-
-    function connectPhoneToComputer() {
-      destroyPeer();
-      setPhoneStatus("warn", "Connecting…");
-
-      peer = new Peer(undefined, { debug: 1 });
-
-      peer.on("open", () => {
-        const conn = peer.connect(getHostId(roomCode), { reliable: true });
-        activeConn = conn;
-
-        conn.on("open", () => {
-          setPhoneStatus("ok", "Connected");
-          toast("Connected to computer");
-        });
-
-        conn.on("close", () => {
-          setPhoneStatus("warn", "Disconnected (tap to retry)");
-        });
-
-        conn.on("error", () => {
-          setPhoneStatus("err", "Retry");
-        });
-      });
-
-      peer.on("error", (err) => {
-        console.error("PeerJS phone error:", err);
-        if (err.type === "peer-unavailable") {
-          setPhoneStatus("err", "PC not found (tap)");
-          toast("Computer screen not open with code " + roomCode);
-        } else {
-          setPhoneStatus("err", "Error (tap)");
-          toast("Connection error: " + (err.type || "unknown"));
-        }
-      });
-    }
-
-    function reconnectPhone() {
-      if (currentRole === "phone") {
-        toast("Reconnecting…");
-        connectPhoneToComputer();
-      }
-    }
-
-    function goHome() {
-      stopCamera();
-      destroyPeer();
-      currentRole = null;
-      currentPhotos = [];
+    window.goHome = () => {
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      if (unsub) { unsub(); unsub = null; }
+      photos = [];
       document.getElementById("camera-screen").classList.add("hidden");
       document.getElementById("desktop-screen").classList.add("hidden");
       document.getElementById("setup-screen").classList.remove("hidden");
-    }
+    };
 
     async function startCamera() {
-      stopCamera();
-      const video = document.getElementById("video");
-      const fallback = document.getElementById("cam-fallback");
+      if (stream) stream.getTracks().forEach(t => t.stop());
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode },
-          audio: false
-        });
-        video.srcObject = stream;
-        fallback.classList.add("hidden");
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+        document.getElementById("video").srcObject = stream;
+        document.getElementById("cam-fallback").classList.add("hidden");
       } catch {
-        fallback.classList.remove("hidden");
+        document.getElementById("cam-fallback").classList.remove("hidden");
       }
     }
 
-    function stopCamera() {
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
-        stream = null;
-      }
-    }
-
-    function flipCamera() {
+    window.flipCamera = () => {
       facingMode = facingMode === "environment" ? "user" : "environment";
       startCamera();
+    };
+
+    function compress(el, maxW = 1024, q = 0.72) {
+      const c = document.getElementById("canvas");
+      const w = el.videoWidth || el.naturalWidth || 800;
+      const h = el.videoHeight || el.naturalHeight || 600;
+      const scale = Math.min(1, maxW / w);
+      c.width = Math.round(w * scale);
+      c.height = Math.round(h * scale);
+      c.getContext("2d").drawImage(el, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", q);
     }
 
-    function compressImage(sourceEl, maxWidth = 1280, quality = 0.8) {
-      const canvas = document.getElementById("canvas");
-      const w = sourceEl.videoWidth || sourceEl.naturalWidth || 800;
-      const h = sourceEl.videoHeight || sourceEl.naturalHeight || 600;
-      const scale = Math.min(1, maxWidth / w);
-      canvas.width = Math.round(w * scale);
-      canvas.height = Math.round(h * scale);
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(sourceEl, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL("image/jpeg", quality);
-    }
-
-    function pushPhoto(dataUrl) {
+    async function sendPhoto(dataUrl) {
       const caption = document.getElementById("caption-input").value.trim();
       document.getElementById("last-thumb").innerHTML = `<img src="${dataUrl}" alt="Last" />`;
       document.getElementById("caption-input").value = "";
-
-      if (!activeConn || !activeConn.open) {
-        toast("Not connected to computer — tap the code pill to retry");
-        return;
-      }
-
+      toast("Uploading…");
       try {
-        activeConn.send({
-          type: "photo",
-          id: Date.now().toString(36),
-          dataUrl,
-          caption,
-          createdAtMs: Date.now()
+        await addDoc(collection(db, "rooms", roomCode, "photos"), {
+          dataUrl, caption, createdAtMs: Date.now(), createdAt: serverTimestamp()
         });
-        toast("Sent directly to computer");
-      } catch (err) {
-        console.error(err);
-        toast("Send failed — try reconnecting");
+        toast("Sent to computer ✓");
+      } catch (e) {
+        console.error(e);
+        toast("Upload failed — check Firestore rules");
       }
     }
 
-    function captureAndSend() {
-      const video = document.getElementById("video");
-      if (!video.srcObject) {
-        document.getElementById("file-picker").click();
-        return;
-      }
-      const flash = document.getElementById("flash");
-      flash.classList.add("active");
-      setTimeout(() => flash.classList.remove("active"), 160);
-      pushPhoto(compressImage(video));
-    }
+    window.captureAndSend = () => {
+      const v = document.getElementById("video");
+      if (!v.srcObject) { document.getElementById("file-picker").click(); return; }
+      const f = document.getElementById("flash");
+      f.classList.add("active");
+      setTimeout(() => f.classList.remove("active"), 150);
+      sendPhoto(compress(v));
+    };
 
-    function handleFilePick(e) {
+    window.handleFilePick = (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
+      const r = new FileReader();
+      r.onload = (ev) => {
         const img = new Image();
-        img.onload = () => pushPhoto(compressImage(img));
+        img.onload = () => sendPhoto(compress(img));
         img.src = ev.target.result;
       };
-      reader.readAsDataURL(file);
+      r.readAsDataURL(file);
       e.target.value = "";
+    };
+
+    function listenForPhotos() {
+      let first = true;
+      const q = query(collection(db, "rooms", roomCode, "photos"), orderBy("createdAtMs", "desc"));
+      unsub = onSnapshot(q, (snap) => {
+        photos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderGallery();
+        if (!first && snap.docChanges().some(c => c.type === "added")) {
+          toast("New photo received");
+          if (document.getElementById("autosave-toggle").checked && photos[0]) {
+            downloadUrl(photos[0].dataUrl, `snapsync-${photos[0].id}.jpg`);
+          }
+        }
+        first = false;
+      }, () => toast("Firestore error — check rules"));
     }
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[m]));
-    }
-
-    function formatTime(ms) {
-      if (!ms) return "Just now";
-      return new Date(ms).toLocaleString("en-GB", {
-        day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"
-      });
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     }
 
     function renderGallery() {
-      const gallery = document.getElementById("gallery");
-      const dlAllBtn = document.getElementById("download-all-btn");
-
-      document.getElementById("photo-count").textContent = `${currentPhotos.length} photo${currentPhotos.length === 1 ? "" : "s"}`;
-      dlAllBtn.classList.toggle("hidden", currentPhotos.length === 0);
-
-      if (currentPhotos.length === 0) {
-        gallery.innerHTML = `
-          <div class="empty-state">
-            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-            <div style="font-size:1rem;font-weight:600;color:#334155;">Waiting for photos</div>
-            <div style="font-size:0.86rem;">Open SnapSync on your phone with code <strong>${escapeHtml(roomCode)}</strong> and take a picture.</div>
-          </div>`;
+      document.getElementById("photo-count").textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"}`;
+      document.getElementById("dl-all-btn").classList.toggle("hidden", photos.length === 0);
+      const g = document.getElementById("gallery");
+      if (!photos.length) {
+        g.innerHTML = `<div class="empty">Waiting for photos from code <strong>${esc(roomCode)}</strong>…</div>`;
         return;
       }
-
-      gallery.innerHTML = currentPhotos.map((p) => {
-        const safeCaption = escapeHtml(p.caption || "Untitled photo");
-        const safeId = escapeHtml(p.id);
+      g.innerHTML = photos.map(p => {
+        const t = new Date(p.createdAtMs || Date.now()).toLocaleString("en-GB", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" });
+        const cap = esc(p.caption || "Untitled photo");
         return `
-          <div class="photo-card">
-            <img src="${p.dataUrl}" alt="${safeCaption}" onclick="openLightbox('${safeId}')" />
-            <div class="photo-meta">
-              <div class="photo-caption" title="${safeCaption}">${safeCaption}</div>
-              <div class="photo-time">${formatTime(p.createdAtMs)}</div>
-              <div class="photo-actions">
-                <button class="act-btn" onclick="saveById('${safeId}')">Save</button>
-                <button class="act-btn" onclick="copyById('${safeId}')">Copy</button>
-                <button class="act-btn del" title="Delete" onclick="deleteById('${safeId}')">✕</button>
+          <div class="card">
+            <img src="${p.dataUrl}" alt="${cap}" onclick="openBox('${p.id}')" />
+            <div class="card-body">
+              <div class="card-title">${cap}</div>
+              <div class="card-time">${t}</div>
+              <div class="card-actions">
+                <button class="act-btn" onclick="saveOne('${p.id}')">Save</button>
+                <button class="act-btn" onclick="copyOne('${p.id}')">Copy</button>
+                <button class="act-btn del" onclick="delOne('${p.id}')">✕</button>
               </div>
             </div>
           </div>`;
       }).join("");
     }
 
-    function openLightbox(id) {
-      const p = currentPhotos.find((x) => x.id === id);
+    function downloadUrl(url, name) {
+      const a = document.createElement("a");
+      a.href = url; a.download = name; a.click();
+    }
+
+    window.openBox = (id) => {
+      const p = photos.find(x => x.id === id);
       if (!p) return;
       document.getElementById("lightbox-img").src = p.dataUrl;
       document.getElementById("lightbox-caption").textContent = p.caption || "";
       document.getElementById("lightbox").classList.remove("hidden");
-    }
+    };
 
-    function closeLightbox() {
-      document.getElementById("lightbox").classList.add("hidden");
-    }
+    window.saveOne = (id) => {
+      const p = photos.find(x => x.id === id);
+      if (p) downloadUrl(p.dataUrl, `snapsync-${p.id}.jpg`);
+    };
 
-    function downloadDataUrl(url, filename) {
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-    }
+    window.downloadAll = () => {
+      photos.forEach((p, i) => setTimeout(() => downloadUrl(p.dataUrl, `snapsync-${p.id}.jpg`), i * 180));
+    };
 
-    function saveById(id) {
-      const p = currentPhotos.find((x) => x.id === id);
-      if (p) {
-        downloadDataUrl(p.dataUrl, `snapsync-${p.id}.jpg`);
-        toast("Photo downloaded");
-      }
-    }
-
-    function downloadAll() {
-      currentPhotos.forEach((p, idx) => {
-        setTimeout(() => downloadDataUrl(p.dataUrl, `snapsync-${p.id}.jpg`), idx * 180);
-      });
-      toast(`Downloading ${currentPhotos.length} photo${currentPhotos.length === 1 ? "" : "s"}`);
-    }
-
-    async function copyById(id) {
-      const p = currentPhotos.find((x) => x.id === id);
+    window.copyOne = async (id) => {
+      const p = photos.find(x => x.id === id);
       if (!p) return;
       try {
         const blob = await (await fetch(p.dataUrl)).blob();
         await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
         toast("Copied to clipboard");
-      } catch {
-        toast("Clipboard copy blocked by browser");
-      }
-    }
+      } catch { toast("Copy blocked by browser"); }
+    };
 
-    function deleteById(id) {
-      currentPhotos = currentPhotos.filter((x) => x.id !== id);
-      renderGallery();
-      toast("Photo removed");
-    }
+    window.delOne = async (id) => {
+      try { await deleteDoc(doc(db, "rooms", roomCode, "photos", id)); toast("Deleted"); }
+      catch { toast("Delete failed"); }
+    };
 
-    function clearRoom() {
-      if (currentPhotos.length === 0) return;
-      if (!confirm("Delete all photos from this session?")) return;
-      currentPhotos = [];
-      renderGallery();
-      toast("All photos cleared");
-    }
+    window.clearRoom = async () => {
+      if (!photos.length || !confirm("Delete all photos in this room?")) return;
+      const snap = await getDocs(collection(db, "rooms", roomCode, "photos"));
+      await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+      toast("Cleared all photos");
+    };
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeLightbox();
+      if (e.key === "Escape") document.getElementById("lightbox").classList.add("hidden");
     });
 
-    document.querySelectorAll("input").forEach((inp) => {
-      inp.addEventListener("touchend", () => {
-        inp.focus();
-      });
-    });
-
+    document.querySelectorAll("input").forEach(i => i.addEventListener("touchend", () => i.focus()));
     generateCode();
   </script>
 </body>
