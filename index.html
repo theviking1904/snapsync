@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>SnapSync — Firebase Photo Sync</title>
   <style>
     :root {
@@ -22,14 +25,28 @@
       --danger: #ef4444;
       --radius: 14px;
       --shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { height: 100vh; overflow: hidden; background: var(--bg-dark); color: var(--text-light); }
+    html, body {
+      height: 100vh;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-light);
+    }
     .hidden { display: none !important; }
 
     #toast {
-      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      position: fixed;
+      bottom: calc(24px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
       background: #1e293b; color: #fff; padding: 10px 18px; border-radius: 999px;
       font-size: 0.875rem; font-weight: 500; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
       opacity: 0; pointer-events: none; transition: all 0.22s ease; z-index: 100; white-space: nowrap;
@@ -38,7 +55,11 @@
 
     /* Setup Screen */
     #setup-screen {
-      height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+      height: 100vh;
+      height: 100dvh;
+      display: flex; align-items: center; justify-content: center;
+      padding: calc(20px + var(--safe-top)) calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(20px + var(--safe-left));
+      overflow-y: auto;
       background: radial-gradient(circle at 20% 20%, rgba(16,185,129,0.12), transparent 45%), var(--bg-dark);
     }
     .setup-card {
@@ -82,20 +103,44 @@
     .role-title { font-weight: 600; font-size: 0.95rem; }
     .role-desc { font-size: 0.78rem; color: var(--text-muted-dark); }
 
-    /* Camera Mode */
-    #camera-screen { height: 100vh; display: flex; flex-direction: column; background: #000; position: relative; }
+    /* Camera Mode (Android & iOS safe-area + dvh friendly) */
+    #camera-screen {
+      height: 100vh;
+      height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      position: relative;
+      overflow: hidden;
+    }
     .cam-top {
       position: absolute; top: 0; left: 0; right: 0; z-index: 10;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 16px; background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
+      padding: calc(14px + var(--safe-top)) calc(14px + var(--safe-right)) 14px calc(14px + var(--safe-left));
+      background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
     }
     .pill {
-      background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.14);
       color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
       display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
     }
-    .cam-view { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-    #video { width: 100%; height: 100%; object-fit: cover; }
+    .cam-view {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #000;
+    }
+    #video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
     #cam-fallback {
       position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
       justify-content: center; text-align: center; padding: 28px; background: #0f172a; color: #cbd5e1; gap: 10px;
@@ -103,8 +148,10 @@
     .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.16s; }
     .flash.active { opacity: 0.9; }
     .cam-controls {
-      padding: 14px 20px 28px; background: linear-gradient(to top, rgba(0,0,0,0.95), rgba(0,0,0,0.65));
-      display: flex; flex-direction: column; gap: 14px;
+      padding: 12px calc(18px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(18px + var(--safe-left));
+      background: linear-gradient(to top, rgba(0,0,0,0.96), rgba(0,0,0,0.72));
+      display: flex; flex-direction: column; gap: 12px;
+      flex-shrink: 0;
     }
     .caption-input {
       width: 100%; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
@@ -112,26 +159,35 @@
       user-select: text; -webkit-user-select: text;
     }
     .caption-input::placeholder { color: rgba(255,255,255,0.5); }
-    .shutter-bar { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
+    .shutter-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; }
+    .left-actions { display: flex; align-items: center; gap: 10px; }
     .thumb {
-      width: 52px; height: 52px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.3);
-      overflow: hidden; background: #1e293b; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: #94a3b8;
+      width: 48px; height: 48px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.3);
+      overflow: hidden; background: #1e293b; display: flex; align-items: center; justify-content: center;
+      font-size: 0.68rem; color: #94a3b8; flex-shrink: 0;
     }
     .thumb img { width: 100%; height: 100%; object-fit: cover; }
     .shutter-btn {
-      width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff; background: transparent;
-      padding: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      width: 72px; height: 72px; border-radius: 50%; border: 4px solid #fff; background: transparent;
+      padding: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
     .shutter-btn::after { content: ""; width: 100%; height: 100%; border-radius: 50%; background: #fff; }
     .shutter-btn:active { transform: scale(0.92); }
     .shutter-btn:active::after { background: var(--accent); }
     .icon-btn {
-      width: 50px; height: 50px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.16);
-      background: rgba(255,255,255,0.12); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.14); color: #fff; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .icon-btn:active { background: rgba(255,255,255,0.28); }
+    .gallery-btn {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #ecfdf5;
     }
 
     /* Computer Receiver Mode */
-    #desktop-screen { height: 100vh; display: flex; background: var(--bg-light); color: var(--text-dark); }
+    #desktop-screen { height: 100vh; height: 100dvh; display: flex; background: var(--bg-light); color: var(--text-dark); }
     .sidebar {
       width: 260px; background: var(--surface-light); border-right: 1px solid var(--border-light);
       padding: 24px 20px; display: flex; flex-direction: column; gap: 18px; flex-shrink: 0;
@@ -236,6 +292,10 @@
           <div class="role-desc">Receive photos</div>
         </button>
       </div>
+
+      <p style="margin-top:18px;font-size:0.8rem;color:#94a3b8;line-height:1.45;">
+        <strong style="color:#e2e8f0;">How to pair:</strong> Open <strong style="color:#e2e8f0;">Computer</strong> on your PC, then type the same 4-character code into your phone and tap <strong style="color:#e2e8f0;">Camera</strong>.
+      </p>
     </div>
   </section>
 
@@ -244,15 +304,24 @@
     <div class="cam-top">
       <button class="pill" onclick="goHome()">← Back</button>
       <div class="pill" onclick="copyCode()"><span class="dot" style="width:7px;height:7px;"></span> <span id="phone-code">----</span></div>
-      <button class="pill" onclick="document.getElementById('file-picker').click()">Gallery</button>
-      <input id="file-picker" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFilePick(event)" />
+      <button class="pill" onclick="document.getElementById('gallery-picker').click()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        Gallery
+      </button>
+      <!-- Opens phone photo gallery directly (no capture attribute) -->
+      <input id="gallery-picker" type="file" accept="image/*" multiple class="hidden" onchange="handleFilePick(event)" />
+      <!-- Fallback native camera trigger -->
+      <input id="camera-picker" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFilePick(event)" />
     </div>
 
     <div class="cam-view">
       <video id="video" autoplay playsinline muted></video>
       <div id="cam-fallback" class="hidden">
         <p style="font-size:1.05rem;font-weight:600;color:#fff;">Camera preview unavailable</p>
-        <button class="btn btn-primary" onclick="document.getElementById('file-picker').click()">Choose or Take Photo</button>
+        <div style="display:flex;gap:10px;margin-top:6px;">
+          <button class="btn btn-primary" onclick="document.getElementById('camera-picker').click()">Take Photo</button>
+          <button class="btn btn-dark" onclick="document.getElementById('gallery-picker').click()">Add from Gallery</button>
+        </div>
       </div>
       <div id="flash" class="flash"></div>
     </div>
@@ -260,9 +329,16 @@
     <div class="cam-controls">
       <input id="caption-input" class="caption-input" type="text" inputmode="text" enterkeyhint="done" placeholder="Optional caption…" maxlength="120" />
       <div class="shutter-bar">
-        <div id="last-thumb" class="thumb">None</div>
+        <div class="left-actions">
+          <div id="last-thumb" class="thumb">None</div>
+          <button class="icon-btn gallery-btn" onclick="document.getElementById('gallery-picker').click()" title="Add photo from gallery" aria-label="Add photo from gallery">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          </button>
+        </div>
         <button class="shutter-btn" onclick="captureAndSend()" aria-label="Take photo"></button>
-        <button class="icon-btn" onclick="flipCamera()" aria-label="Flip camera">↻</button>
+        <button class="icon-btn" onclick="flipCamera()" title="Flip camera" aria-label="Flip camera">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
       </div>
     </div>
   </section>
@@ -275,6 +351,9 @@
         <div class="code-card-top"><span>Pairing Code</span><span>Copy</span></div>
         <div id="desktop-code" class="code-card-val">----</div>
       </div>
+      <p style="font-size:0.78rem;color:#64748b;line-height:1.4;margin-top:-10px;">
+        Type this 4-character code into the SnapSync app on your phone and tap <strong>Camera</strong> to start sending photos.
+      </p>
       <label class="toggle-row">
         <span>Auto-save downloads</span>
         <input id="autosave-toggle" class="switch" type="checkbox" />
@@ -425,7 +504,7 @@
 
     window.captureAndSend = () => {
       const v = document.getElementById("video");
-      if (!v.srcObject) { document.getElementById("file-picker").click(); return; }
+      if (!v.srcObject) { document.getElementById("camera-picker").click(); return; }
       const f = document.getElementById("flash");
       f.classList.add("active");
       setTimeout(() => f.classList.remove("active"), 150);
@@ -433,15 +512,17 @@
     };
 
     window.handleFilePick = (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const r = new FileReader();
-      r.onload = (ev) => {
-        const img = new Image();
-        img.onload = () => sendPhoto(compress(img));
-        img.src = ev.target.result;
-      };
-      r.readAsDataURL(file);
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      files.forEach((file) => {
+        const r = new FileReader();
+        r.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => sendPhoto(compress(img));
+          img.src = ev.target.result;
+        };
+        r.readAsDataURL(file);
+      });
       e.target.value = "";
     };
 
