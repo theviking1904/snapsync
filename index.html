@@ -521,6 +521,7 @@
       getFirestore, collection, addDoc, deleteDoc, doc,
       onSnapshot, query, orderBy, getDocs, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
 
     // ========================================================
     // PASTE YOUR FIREBASE CONFIG OBJECT BELOW
@@ -539,9 +540,14 @@
     let db = null, roomCode = "", secretKeyB64 = "", cryptoKey = null;
     let stream = null, facingMode = "environment", unsub = null, photos = [];
 
-    const configured = firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("YOUR_API_KEY");
+   const configured = firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("YOUR_API_KEY");
     if (configured) {
-      db = getFirestore(initializeApp(firebaseConfig));
+      const app = initializeApp(firebaseConfig);
+      initializeAppCheck(app, {
+        provider: new ReCaptchaEnterpriseProvider("YOUR_SITE_KEY"),
+        isTokenAutoRefreshEnabled: true
+      });
+      db = getFirestore(app);
       document.getElementById("cfg-dot").classList.remove("warn");
       document.getElementById("cfg-text").textContent = "Cloud Sync Active";
     }
