@@ -6,7 +6,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SnapSync" />
   <title>SnapSync — Firebase Photo Sync</title>
+  <!-- Desktop / Browser tab / Phone Home Screen icon -->
+  <link rel="icon" type="image/png" sizes="64x64" href="logo.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="logo.png" />
   <style>
     :root {
       --bg-dark: #0b0e14;
@@ -69,7 +73,8 @@
       margin: auto;
     }
     .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 1.5rem; font-weight: 700; margin-bottom: 4px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px rgba(16,185,129,0.7); }
+    .brand-logo { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; display: block; }
+    .dot {{ width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px rgba(16,185,129,0.7); }}
     .dot.warn { background: #f59e0b; box-shadow: 0 0 12px rgba(245,158,11,0.7); }
     .subtitle { color: var(--text-muted-dark); font-size: 0.88rem; margin-bottom: 12px; }
     .pill-status {
@@ -244,6 +249,7 @@
       overflow-y: auto;
     }
     .side-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; }
+    .side-logo { width: 28px; height: 28px; border-radius: 7px; object-fit: cover; display: block; }
     .code-card {
       background: #f8fafc; border: 1px solid var(--border-light); border-radius: var(--radius);
       padding: 14px; cursor: pointer;
@@ -317,7 +323,10 @@
   <!-- SETUP SCREEN -->
   <section id="setup-screen">
     <div class="setup-card">
-      <div class="brand"><span class="dot"></span> SnapSync</div>
+      <div class="brand">
+        <img class="brand-logo" src="logo.png" alt="SnapSync Logo" />
+        SnapSync
+      </div>
       <p class="subtitle">Cross-network photo transfer</p>
       <div class="pill-status">
         <span id="cfg-dot" class="dot warn" style="width:7px;height:7px;"></span>
@@ -401,7 +410,10 @@
   <!-- COMPUTER SCREEN -->
   <section id="desktop-screen" class="hidden">
     <aside class="sidebar">
-      <div class="side-brand"><span class="dot"></span> SnapSync</div>
+      <div class="side-brand">
+        <img class="side-logo" src="logo.png" alt="SnapSync Logo" />
+        SnapSync
+      </div>
       <div class="code-card" onclick="copyCode()" title="Click to copy">
         <div class="code-card-top"><span>Pairing Code</span><span>Copy</span></div>
         <div id="desktop-code" class="code-card-val">----</div>
